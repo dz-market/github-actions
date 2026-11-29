@@ -18,13 +18,11 @@ on:
                 type: boolean
                 default: true
 
-permissions:
-    contents: read
-    id-token: write
-
 jobs:
     lint:
         name: Lint
+        permissions:
+            contents: read
         runs-on: ubuntu-latest
         timeout-minutes: 10
 
@@ -72,11 +70,14 @@ jobs:
                     modules: ${{ inputs.modules }}
                     command: go build ./...
 
-            -   name: Run tests with coverage
+            -   name: Run tests
                 uses: dz-market/github-actions/actions/run-modules@v1
                 with:
                     modules: ${{ inputs.modules }}
-                    command: go test -race -count=1 -timeout=3m -coverprofile=coverage.out ./...
+                    command: >-
+                        go test -race -count=1 -timeout=3m
+                        ${{ inputs.coverage-upload && '-coverprofile=coverage.out' || '' }}
+                        ./...
 
             -   name: Upload coverage
                 if: ${{ inputs.coverage-upload }}
@@ -86,6 +87,8 @@ jobs:
 
     vulncheck:
         name: Vulncheck
+        permissions:
+            contents: read
         runs-on: ubuntu-latest
         timeout-minutes: 10
 
