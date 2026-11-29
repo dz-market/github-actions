@@ -18,3 +18,4 @@ Shared Github Actions and reusable CI/CD workflows.
 | [docker-build](.github/workflows/docker-build.yml) | Build a Docker target without publishing|
 | [docker-publish](.github/workflows/docker-publish.yml) | Build and publish a Docker target to GHCR|
 | [dependabot-auto-merge](.github/workflows/dependabot-auto-merge.yml) | Enabled squash auto-merge for Dependabot patch updates |
+| [release-notes](.github/workflows/release-notes.yml) | Generate draft release notes |

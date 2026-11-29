@@ -15,6 +15,13 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    go:
+        name: Go
+        uses: ./.github/workflows/go-ci.yml
+        with:
+            modules: tools/release-notes
+            coverage-upload: false
+
     lint:
         name: Workflow lint
         runs-on: ubuntu-latest

@@ -1,0 +1,62 @@
+name: Release notes
+
+on:
+    workflow_call:
+        inputs:
+            tag:
+                description: Current release tag
+                type: string
+                required: true
+
+            previous-tag:
+                description: Previous release tag override
+                type: string
+                default: ""
+
+permissions:
+    contents: write
+    pull-requests: read
+
+concurrency:
+    group: release-notes-${{ inputs.tag }}
+    cancel-in-progress: false
+
+jobs:
+    notes:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        steps:
+            -   name: Check out service
+                uses: actions/checkout@v7
+                with:
+                    ref: refs/tags/${{ inputs.tag }}
+                    path: service
+                    fetch-depth: 0
+                    persist-credentials: false
+
+            -   name: Check out release tooling
+                uses: actions/checkout@v7
+                with:
+                    repository: ${{ job.workflow_repository }}
+                    ref: ${{ job.workflow_sha }}
+                    path: shared
+                    persist-credentials: false
+
+            -   name: Set up Go
+                uses: actions/setup-go@v7
+                with:
+                    go-version-file: shared/tools/release-notes/go.mod
+                    cache-dependency-path: shared/tools/release-notes/go.sum
+
+            -   name: Create release draft
+                working-directory: shared/tools/release-notes
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                    RELEASE_TAG: ${{ inputs.tag }}
+                    PREVIOUS_TAG: ${{ inputs.previous-tag }}
+                run: >-
+                    go run -mod=readonly ./cmd/releasenotes
+                    -root "$GITHUB_WORKSPACE/service"
+                    -tag "$RELEASE_TAG"
+                    -previous-tag "$PREVIOUS_TAG"
