@@ -43,7 +43,7 @@ jobs:
                 uses: dz-market/github-actions/actions/run-modules@v1
                 with:
                     modules: ${{ inputs.modules }}
-                    command: golangci-lint run --path-mode=abs
+                    command: golangci-lint run --path-mode=abs --build-tags=integration
 
     test:
         name: Build and test
@@ -75,8 +75,8 @@ jobs:
                 with:
                     modules: ${{ inputs.modules }}
                     command: >-
-                        go test -race -count=1 -timeout=3m
-                        ${{ inputs.coverage-upload && '-coverprofile=coverage.out' || '' }}
+                        go test -tags=integration -race -count=1 -timeout=3m
+                        ${{ inputs.coverage-upload && '-coverpkg=./... -coverprofile=coverage.out' || '' }}
                         ./...
 
             -   name: Upload coverage
