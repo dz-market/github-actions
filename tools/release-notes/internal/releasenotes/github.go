@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 )
 
 type pullRequest struct {
@@ -32,18 +33,34 @@ type release struct {
 }
 
 func apiPages[T any](ctx context.Context, endpoint string) ([]T, error) {
-	cmd := exec.CommandContext(ctx, "gh", "api", "--paginate", "--slurp", endpoint+"?per_page=100")
-	output, err := commandOutput(cmd)
-	if err != nil {
-		return nil, err
-	}
+	const maxAttempts = 3
 
-	var pages [][]T
-	if err := json.Unmarshal(output, &pages); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", endpoint, err)
-	}
+	for attempt := 1; ; attempt++ {
+		cmd := exec.CommandContext(ctx, "gh", "api", "--paginate", "--slurp", endpoint+"?per_page=100")
+		output, err := commandOutput(cmd)
+		if err == nil {
+			var pages [][]T
+			if err := json.Unmarshal(output, &pages); err != nil {
+				return nil, fmt.Errorf("decode %s: %w", endpoint, err)
+			}
 
-	return slices.Concat(pages...), nil
+			return slices.Concat(pages...), nil
+		}
+
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
+		if attempt == maxAttempts {
+			return nil, fmt.Errorf("request %s after %d attempts: %w", endpoint, attempt, err)
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(retryBackoff(attempt)):
+		}
+	}
 }
 
 func pullForCommit(ctx context.Context, repo, sha string, included map[string]bool) (pullRequest, error) {
@@ -94,4 +111,8 @@ func ensureDraft(ctx context.Context, repo, tag, body string) (string, error) {
 	}
 
 	return strings.TrimSpace(string(output)), nil
+}
+
+func retryBackoff(attempt int) time.Duration {
+	return time.Second << (attempt - 1)
 }
