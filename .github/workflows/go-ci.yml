@@ -40,7 +40,7 @@ jobs:
                     install-only: true
 
             -   name: Lint modules
-                uses: dz-market/github-actions/actions/run-modules@v1
+                uses: dz-market/github-actions/actions/run-modules@v0
                 with:
                     modules: ${{ inputs.modules }}
                     command: golangci-lint run --path-mode=abs --build-tags=integration
@@ -59,19 +59,19 @@ jobs:
                     cache-dependency-path: "**/go.sum"
 
             -   name: Check go.mod tidiness
-                uses: dz-market/github-actions/actions/run-modules@v1
+                uses: dz-market/github-actions/actions/run-modules@v0
                 with:
                     modules: ${{ inputs.modules }}
                     command: go mod tidy -diff
 
             -   name: Build
-                uses: dz-market/github-actions/actions/run-modules@v1
+                uses: dz-market/github-actions/actions/run-modules@v0
                 with:
                     modules: ${{ inputs.modules }}
                     command: go build ./...
 
             -   name: Run tests
-                uses: dz-market/github-actions/actions/run-modules@v1
+                uses: dz-market/github-actions/actions/run-modules@v0
                 with:
                     modules: ${{ inputs.modules }}
                     command: >-
@@ -104,7 +104,7 @@ jobs:
                 run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
             -   name: Check modules for vulnerabilities
-                uses: dz-market/github-actions/actions/run-modules@v1
+                uses: dz-market/github-actions/actions/run-modules@v0
                 with:
                     modules: ${{ inputs.modules }}
                     command: govulncheck ./...
