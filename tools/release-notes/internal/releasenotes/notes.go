@@ -25,17 +25,22 @@ func collectNotes(ctx context.Context, git gitRepo, repo string, revisions relea
 		return nil, err
 	}
 
-	before, err := git.readMod(ctx, revisions.base)
-	if err != nil {
-		return nil, err
+	notes := make(releaseNotes)
+
+	if revisions.base != "" {
+		before, err := git.readMod(ctx, revisions.base)
+		if err != nil {
+			return nil, err
+		}
+
+		after, err := git.readMod(ctx, revisions.target)
+		if err != nil {
+			return nil, err
+		}
+
+		notes[dependencies] = dependencyChanges(before, after)
 	}
 
-	after, err := git.readMod(ctx, revisions.target)
-	if err != nil {
-		return nil, err
-	}
-
-	notes := releaseNotes{dependencies: dependencyChanges(before, after)}
 	if err := notes.addCommits(ctx, repo, commits); err != nil {
 		return nil, err
 	}

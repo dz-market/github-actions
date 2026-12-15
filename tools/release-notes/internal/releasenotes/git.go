@@ -59,17 +59,30 @@ func (git gitRepo) releaseRange(ctx context.Context, previous, tag string) (rele
 	}
 
 	if previous == "" {
+		parent, err := git.run(ctx, "rev-list", "--first-parent", "--skip=1", "--max-count=1", target)
+		if err != nil {
+			return releaseRange{}, err
+		}
+
+		parentSHA := strings.TrimSpace(string(parent))
+		if parentSHA == "" {
+			return releaseRange{target: target}, nil
+		}
+
 		output, err := git.run(
 			ctx, "describe",
-			"--first-parent", "--tags", "--abbrev=0",
+			"--first-parent", "--tags", "--abbrev=0", "--always",
 			"--match", "v*.*.*", "--exclude", "*-*",
-			target+"^",
+			parentSHA,
 		)
 		if err != nil {
 			return releaseRange{}, fmt.Errorf("find previous release tag for %q: %w", tag, err)
 		}
 
 		previous = strings.TrimSpace(string(output))
+		if !strings.HasPrefix(previous, "v") {
+			return releaseRange{target: target}, nil
+		}
 	}
 
 	base, err := git.tagCommit(ctx, previous)
@@ -89,7 +102,12 @@ func (git gitRepo) releaseRange(ctx context.Context, previous, tag string) (rele
 }
 
 func (git gitRepo) history(ctx context.Context, base, target string) ([]commit, error) {
-	output, err := git.run(ctx, "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", base+".."+target, "--")
+	revision := target
+	if base != "" {
+		revision = base + ".." + target
+	}
+
+	output, err := git.run(ctx, "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", revision, "--")
 	if err != nil {
 		return nil, err
 	}

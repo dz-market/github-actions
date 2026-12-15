@@ -34,9 +34,17 @@ func Run(ctx context.Context, opts Options) error {
 	}
 
 	compare := fmt.Sprintf(
-		"%s/%s/compare/%s...%s",
-		opts.ServerURL, opts.Repository, url.PathEscape(revisions.previousTag), url.PathEscape(opts.Tag),
+		"%s/%s/commits/%s",
+		opts.ServerURL, opts.Repository, url.PathEscape(opts.Tag),
 	)
+
+	if revisions.previousTag != "" {
+		compare = fmt.Sprintf(
+			"%s/%s/compare/%s...%s",
+			opts.ServerURL, opts.Repository, url.PathEscape(revisions.previousTag), url.PathEscape(opts.Tag),
+		)
+	}
+
 	body := notes.markdown(compare)
 	if err := writeSummary(opts.SummaryPath, body); err != nil {
 		return err
