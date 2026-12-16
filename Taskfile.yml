@@ -1,0 +1,35 @@
+version: "3"
+
+vars:
+    MODULES:
+        sh: |
+            {{if .CLI_ARGS}}
+            printf 'tools/%s\n' {{.CLI_ARGS | shellQuote}}
+            {{else}}
+            find tools -type f -name go.mod -exec dirname {} \; | LC_ALL=C sort
+            {{end}}
+
+tasks:
+    lint:
+        desc: "Run golangci-lint: task lint -- [module] (no args = all)"
+        cmds:
+            -   for: {var: MODULES}
+                cmd: cd {{.ITEM | shellQuote}} && golangci-lint run
+
+    lint:fix:
+        desc: "Run golangci-lint with autofix: task lint:fix -- [module] (no args = all)"
+        cmds:
+            -   for: {var: MODULES}
+                cmd: cd {{.ITEM | shellQuote}} && golangci-lint run --fix
+
+    fmt:
+        desc: "Apply formatters: task fmt -- [module] (no args = all)"
+        cmds:
+            -   for: {var: MODULES}
+                cmd: cd {{.ITEM | shellQuote}} && golangci-lint fmt
+
+    fix:
+        desc: "Rewrite code that uses outdated Go APIs: task fix -- [module] (no args = all)"
+        cmds:
+            -   for: {var: MODULES}
+                cmd: cd {{.ITEM | shellQuote}} && go fix ./...
