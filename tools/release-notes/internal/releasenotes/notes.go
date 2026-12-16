@@ -7,15 +7,28 @@ import (
 )
 
 const (
-	breaking     = "Breaking changes"
 	features     = "Features"
-	fixes        = "Fixes"
 	changes      = "Changes"
-	testsAndCI   = "Tests and CI"
+	fixes        = "Fixes"
+	breaking     = "Breaking Changes"
+	performance  = "Performance"
+	refactoring  = "Refactoring"
+	tests        = "Tests"
+	cicd         = "CI/CD"
 	dependencies = "Dependencies"
 )
 
-var sections = [...]string{breaking, features, fixes, changes, testsAndCI, dependencies}
+var sections = [...]string{
+	features,
+	changes,
+	fixes,
+	breaking,
+	performance,
+	refactoring,
+	tests,
+	cicd,
+	dependencies,
+}
 
 type releaseNotes map[string][]string
 
@@ -98,7 +111,7 @@ func (notes releaseNotes) addPR(pr pullRequest) {
 		line = strings.TrimRight(line, " \t\r")
 
 		if heading, ok := strings.CutPrefix(line, "## "); ok {
-			section = prHeading(strings.TrimSpace(heading), fallback)
+			section = prHeading(strings.TrimSpace(heading))
 
 			continue
 		}
@@ -135,11 +148,7 @@ func (notes releaseNotes) markdown(compare string) string {
 	return markdown.String()
 }
 
-func prHeading(heading, fallback string) string {
-	if strings.EqualFold(heading, "Summary") {
-		return fallback
-	}
-
+func prHeading(heading string) string {
 	for _, section := range sections {
 		if section != dependencies && strings.EqualFold(heading, section) {
 			return section
@@ -156,7 +165,8 @@ func classify(subject string) (string, string) {
 	}
 
 	prefix, incompatible := strings.CutSuffix(prefix, "!")
-	kind, _, _ := strings.Cut(strings.ToLower(prefix), "(")
+	kind, scope, _ := strings.Cut(strings.ToLower(prefix), "(")
+	scope = strings.TrimSuffix(scope, ")")
 
 	section := changes
 	switch kind {
@@ -164,9 +174,19 @@ func classify(subject string) (string, string) {
 		section = features
 	case "fix":
 		section = fixes
-	case "test", "ci":
-		section = testsAndCI
-	case "build", "chore", "docs", "perf", "refactor", "revert", "style":
+	case "perf":
+		section = performance
+	case "refactor":
+		section = refactoring
+	case "test":
+		section = tests
+	case "ci":
+		section = cicd
+	case "build":
+		if scope == "deps" || scope == "go" {
+			section = dependencies
+		}
+	case "chore", "docs", "revert", "style":
 	default:
 		return changes, subject
 	}
