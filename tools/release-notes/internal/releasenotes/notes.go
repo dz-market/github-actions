@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -95,7 +97,7 @@ func (notes releaseNotes) addDirectCommit(commit commit) {
 	}
 
 	section, text := classify(commit.subject)
-	notes[section] = append(notes[section], text)
+	notes[section] = append(notes[section], formatEntry(text))
 }
 
 func (notes releaseNotes) addPR(pr pullRequest) {
@@ -118,13 +120,13 @@ func (notes releaseNotes) addPR(pr pullRequest) {
 
 		text, ok := strings.CutPrefix(line, "- ")
 		if ok && section != "" {
-			notes[section] = append(notes[section], text+suffix)
+			notes[section] = append(notes[section], formatEntry(text)+suffix)
 			added = true
 		}
 	}
 
 	if !added {
-		notes[fallback] = append(notes[fallback], title+suffix)
+		notes[fallback] = append(notes[fallback], formatEntry(title)+suffix)
 	}
 }
 
@@ -196,4 +198,22 @@ func classify(subject string) (string, string) {
 	}
 
 	return section, text
+}
+
+func formatEntry(text string) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ""
+	}
+
+	first, size := utf8.DecodeRuneInString(text)
+	if unicode.IsLower(first) {
+		text = string(unicode.ToUpper(first)) + text[size:]
+	}
+
+	if !strings.HasSuffix(text, ".") {
+		text += "."
+	}
+
+	return text
 }
