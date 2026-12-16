@@ -23,6 +23,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 
 	git := gitRepo{root: opts.Root}
+
 	revisions, err := git.releaseRange(ctx, opts.PreviousTag, opts.Tag)
 	if err != nil {
 		return err
@@ -56,6 +57,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 
 	_, err = fmt.Fprintln(os.Stdout, message)
+
 	return err
 }
 

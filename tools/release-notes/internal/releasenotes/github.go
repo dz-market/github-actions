@@ -36,7 +36,9 @@ func apiPages[T any](ctx context.Context, endpoint string) ([]T, error) {
 	const maxAttempts = 3
 
 	for attempt := 1; ; attempt++ {
+		//nolint:gosec // G204: The executable is fixed and the API endpoint is passed as a separate argument without shell execution.
 		cmd := exec.CommandContext(ctx, "gh", "api", "--paginate", "--slurp", endpoint+"?per_page=100")
+
 		output, err := commandOutput(cmd)
 		if err == nil {
 			var pages [][]T
@@ -65,12 +67,14 @@ func apiPages[T any](ctx context.Context, endpoint string) ([]T, error) {
 
 func pullForCommit(ctx context.Context, repo, sha string, included map[string]bool) (pullRequest, error) {
 	endpoint := fmt.Sprintf("repos/%s/commits/%s/pulls", repo, sha)
+
 	pulls, err := apiPages[pullRequest](ctx, endpoint)
 	if err != nil {
 		return pullRequest{}, fmt.Errorf("read PRs for %s: %w", sha, err)
 	}
 
 	var associated pullRequest
+
 	for _, pr := range pulls {
 		if pr.MergedAt == "" || !included[pr.MergeSHA] {
 			continue

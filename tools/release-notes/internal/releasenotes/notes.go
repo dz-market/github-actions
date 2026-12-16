@@ -20,6 +20,7 @@ const (
 	dependencies = "Dependencies"
 )
 
+//nolint:gochecknoglobals // Read-only list of release note sections.
 var sections = [...]string{
 	features,
 	changes,
@@ -70,6 +71,7 @@ func (notes releaseNotes) addCommits(ctx context.Context, repo string, commits [
 	}
 
 	seen := make(map[int]bool)
+
 	for _, commit := range commits {
 		pr, err := pullForCommit(ctx, repo, commit.sha, included)
 		if err != nil {
@@ -160,7 +162,7 @@ func prHeading(heading string) string {
 	return ""
 }
 
-func classify(subject string) (string, string) {
+func classify(subject string) (section, text string) {
 	prefix, text, ok := strings.Cut(subject, ": ")
 	if !ok {
 		return changes, subject
@@ -170,7 +172,8 @@ func classify(subject string) (string, string) {
 	kind, scope, _ := strings.Cut(strings.ToLower(prefix), "(")
 	scope = strings.TrimSuffix(scope, ")")
 
-	section := changes
+	section = changes
+
 	switch kind {
 	case "feat":
 		section = features

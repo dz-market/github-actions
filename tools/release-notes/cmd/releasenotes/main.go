@@ -31,7 +31,9 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := releasenotes.Run(ctx, options)
+
 	stop()
+
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 

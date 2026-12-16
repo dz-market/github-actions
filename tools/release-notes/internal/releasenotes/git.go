@@ -29,6 +29,7 @@ func commandOutput(cmd *exec.Cmd) ([]byte, error) {
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return nil, fmt.Errorf("%s: %w: %s", cmd.Args[0], err, strings.TrimSpace(string(exit.Stderr)))
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("run %s: %w", cmd.Args[0], err)
 	}
@@ -103,6 +104,7 @@ func (git gitRepo) releaseRange(ctx context.Context, previous, tag string) (rele
 
 func (git gitRepo) history(ctx context.Context, base, target string) ([]commit, error) {
 	revision := target
+
 	if base != "" {
 		revision = base + ".." + target
 	}
@@ -113,6 +115,7 @@ func (git gitRepo) history(ctx context.Context, base, target string) ([]commit, 
 	}
 
 	var commits []commit
+
 	for line := range strings.SplitSeq(strings.TrimSuffix(string(output), "\n"), "\n") {
 		if line == "" {
 			continue
