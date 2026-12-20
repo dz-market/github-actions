@@ -18,9 +18,10 @@ func main() {
 		SummaryPath: os.Getenv("GITHUB_STEP_SUMMARY"),
 	}
 
-	flag.StringVar(&options.Root, "root", ".", "service repository checkout")
+	flag.StringVar(&options.Root, "root", ".", "repository checkout")
 	flag.StringVar(&options.Tag, "tag", "", "current release tag")
 	flag.StringVar(&options.PreviousTag, "previous-tag", "", "previous release tag override")
+	flag.StringVar(&options.Mode, "mode", releasenotes.ModeSingle, "release notes generation mode")
 	flag.Parse()
 
 	if options.Tag == "" || flag.NArg() != 0 {

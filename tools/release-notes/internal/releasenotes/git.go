@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path"
+	"slices"
 	"strings"
 )
 
@@ -53,37 +55,21 @@ func (git gitRepo) tagCommit(ctx context.Context, tag string) (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-func (git gitRepo) releaseRange(ctx context.Context, previous, tag string) (releaseRange, error) {
+func (git gitRepo) releaseRange(ctx context.Context, previous, tag, mode string) (releaseRange, error) {
 	target, err := git.tagCommit(ctx, tag)
 	if err != nil {
 		return releaseRange{}, err
 	}
 
 	if previous == "" {
-		parent, err := git.run(ctx, "rev-list", "--first-parent", "--skip=1", "--max-count=1", target)
+		previous, err = git.previousTag(ctx, target, mode)
 		if err != nil {
 			return releaseRange{}, err
 		}
+	}
 
-		parentSHA := strings.TrimSpace(string(parent))
-		if parentSHA == "" {
-			return releaseRange{target: target}, nil
-		}
-
-		output, err := git.run(
-			ctx, "describe",
-			"--first-parent", "--tags", "--abbrev=0", "--always",
-			"--match", "v*.*.*", "--exclude", "*-*",
-			parentSHA,
-		)
-		if err != nil {
-			return releaseRange{}, fmt.Errorf("find previous release tag for %q: %w", tag, err)
-		}
-
-		previous = strings.TrimSpace(string(output))
-		if !strings.HasPrefix(previous, "v") {
-			return releaseRange{target: target}, nil
-		}
+	if previous == "" {
+		return releaseRange{target: target}, nil
 	}
 
 	base, err := git.tagCommit(ctx, previous)
@@ -100,6 +86,44 @@ func (git gitRepo) releaseRange(ctx context.Context, previous, tag string) (rele
 		base:        base,
 		target:      target,
 	}, nil
+}
+
+func (git gitRepo) previousTag(ctx context.Context, target, mode string) (string, error) {
+	parent, err := git.run(ctx, "rev-list", "--first-parent", "--skip=1", "--max-count=1", target)
+	if err != nil {
+		return "", err
+	}
+
+	parentSHA := strings.TrimSpace(string(parent))
+	if parentSHA == "" {
+		return "", nil
+	}
+
+	args := []string{"describe", "--first-parent", "--tags", "--abbrev=0", "--always"}
+
+	prefix := "v"
+
+	if mode == ModeMulti {
+		prefix = "release-"
+
+		args = append(args, "--match", "release-*")
+	} else {
+		args = append(args, "--match", "v*.*.*", "--exclude", "*-*")
+	}
+
+	args = append(args, parentSHA)
+
+	output, err := git.run(ctx, args...)
+	if err != nil {
+		return "", fmt.Errorf("find previous release tag: %w", err)
+	}
+
+	previous := strings.TrimSpace(string(output))
+	if !strings.HasPrefix(previous, prefix) {
+		return "", nil
+	}
+
+	return previous, nil
 }
 
 func (git gitRepo) history(ctx context.Context, base, target string) ([]commit, error) {
@@ -136,4 +160,47 @@ func (git gitRepo) history(ctx context.Context, base, target string) ([]commit, 
 	}
 
 	return commits, nil
+}
+
+func (git gitRepo) moduleDirs(ctx context.Context, ref string) ([]string, error) {
+	output, err := git.run(ctx, "ls-tree", "-r", "-z", "--name-only", ref)
+	if err != nil {
+		return nil, fmt.Errorf("list modules at %s: %w", ref, err)
+	}
+
+	var dirs []string
+
+	for file := range strings.SplitSeq(string(output), "\x00") {
+		if path.Base(file) != "go.mod" {
+			continue
+		}
+
+		parts := strings.Split(file, "/")
+		if slices.Contains(parts, "vendor") || slices.Contains(parts, "testdata") {
+			continue
+		}
+
+		dirs = append(dirs, path.Dir(file))
+	}
+
+	slices.Sort(dirs)
+
+	return dirs, nil
+}
+
+func (git gitRepo) changedFiles(ctx context.Context, sha string) ([]string, error) {
+	output, err := git.run(
+		ctx, "diff-tree",
+		"--root", "--no-commit-id", "--name-only", "--no-renames",
+		"--diff-merges=first-parent", "-r", "-z", sha,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list changed files for %s: %w", sha, err)
+	}
+
+	if len(output) == 0 {
+		return nil, nil
+	}
+
+	return strings.Split(strings.TrimSuffix(string(output), "\x00"), "\x00"), nil
 }

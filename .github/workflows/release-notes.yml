@@ -13,6 +13,11 @@ on:
                 type: string
                 default: ""
 
+            mode:
+                description: Release notes generation mode (single or multi)
+                type: string
+                default: single
+
 permissions:
     contents: write
     pull-requests: read
@@ -27,11 +32,11 @@ jobs:
         timeout-minutes: 10
 
         steps:
-            -   name: Check out service
+            -   name: Check out repository
                 uses: actions/checkout@v7
                 with:
                     ref: refs/tags/${{ inputs.tag }}
-                    path: service
+                    path: repository
                     fetch-depth: 0
                     persist-credentials: false
 
@@ -55,8 +60,10 @@ jobs:
                     GH_TOKEN: ${{ github.token }}
                     RELEASE_TAG: ${{ inputs.tag }}
                     PREVIOUS_TAG: ${{ inputs.previous-tag }}
+                    RELEASE_MODE: ${{ inputs.mode }}
                 run: >-
                     go run -mod=readonly ./cmd/releasenotes
-                    -root "$GITHUB_WORKSPACE/service"
+                    -root "$GITHUB_WORKSPACE/repository"
                     -tag "$RELEASE_TAG"
                     -previous-tag "$PREVIOUS_TAG"
+                    -mode "$RELEASE_MODE"

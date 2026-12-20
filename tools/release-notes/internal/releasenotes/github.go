@@ -90,7 +90,7 @@ func pullForCommit(ctx context.Context, repo, sha string, included map[string]bo
 	return associated, nil
 }
 
-func ensureDraft(ctx context.Context, repo, tag, body string) (string, error) {
+func ensureDraft(ctx context.Context, repo, tag, title, body string) (string, error) {
 	releases, err := apiPages[release](ctx, "repos/"+repo+"/releases")
 	if err != nil {
 		return "", fmt.Errorf("list releases: %w", err)
@@ -104,8 +104,8 @@ func ensureDraft(ctx context.Context, repo, tag, body string) (string, error) {
 
 	cmd := exec.CommandContext(
 		ctx, "gh", "release", "create",
-		"--repo", repo, "--draft", "--verify-tag", "--title", tag, "--notes-file",
-		"-", "--", tag,
+		"--repo", repo, "--draft", "--verify-tag", "--title", title,
+		"--notes-file", "-", "--", tag,
 	)
 	cmd.Stdin = strings.NewReader(body)
 

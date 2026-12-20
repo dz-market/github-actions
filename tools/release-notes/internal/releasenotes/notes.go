@@ -17,6 +17,7 @@ const (
 	refactoring  = "Refactoring"
 	tests        = "Tests"
 	cicd         = "CI/CD"
+	build        = "Build"
 	dependencies = "Dependencies"
 )
 
@@ -30,67 +31,60 @@ var sections = [...]string{
 	refactoring,
 	tests,
 	cicd,
+	build,
 	dependencies,
 }
 
 type releaseNotes map[string][]string
 
-func collectNotes(ctx context.Context, git gitRepo, repo string, revisions releaseRange) (releaseNotes, error) {
-	commits, err := git.history(ctx, revisions.base, revisions.target)
-	if err != nil {
-		return nil, err
-	}
-
-	notes := make(releaseNotes)
-
-	if revisions.base != "" {
-		before, err := git.readMod(ctx, revisions.base)
-		if err != nil {
-			return nil, err
-		}
-
-		after, err := git.readMod(ctx, revisions.target)
-		if err != nil {
-			return nil, err
-		}
-
-		notes[dependencies] = dependencyChanges(before, after)
-	}
-
-	if err := notes.addCommits(ctx, repo, commits); err != nil {
-		return nil, err
-	}
-
-	return notes, nil
+type change struct {
+	sha     string
+	subject string
+	entries releaseNotes
 }
 
-func (notes releaseNotes) addCommits(ctx context.Context, repo string, commits []commit) error {
+func collectChanges(ctx context.Context, repo string, commits []commit) ([]change, error) {
 	included := make(map[string]bool, len(commits))
+
 	for _, commit := range commits {
 		included[commit.sha] = true
 	}
 
 	seen := make(map[int]bool)
+	result := make([]change, 0, len(commits))
 
 	for _, commit := range commits {
 		pr, err := pullForCommit(ctx, repo, commit.sha, included)
 		if err != nil {
-			return err
+			return nil, err
+		}
+
+		item := change{
+			sha:     commit.sha,
+			subject: commit.subject,
+			entries: make(releaseNotes),
 		}
 
 		if pr.Number == 0 {
-			notes.addDirectCommit(commit)
+			item.entries.addDirectCommit(commit)
+		} else {
+			if seen[pr.Number] {
+				continue
+			}
 
-			continue
+			seen[pr.Number] = true
+
+			item.sha = pr.MergeSHA
+			item.subject = pr.Title
+			item.entries.addPR(pr)
 		}
 
-		if !seen[pr.Number] {
-			seen[pr.Number] = true
-			notes.addPR(pr)
+		if len(item.entries) > 0 {
+			result = append(result, item)
 		}
 	}
 
-	return nil
+	return result, nil
 }
 
 func (notes releaseNotes) addDirectCommit(commit commit) {
@@ -132,24 +126,10 @@ func (notes releaseNotes) addPR(pr pullRequest) {
 	}
 }
 
-func (notes releaseNotes) markdown(compare string) string {
-	var markdown strings.Builder
-
-	for _, section := range sections {
-		if entries := notes[section]; len(entries) > 0 {
-			fmt.Fprintf(&markdown, "## %s\n\n", section)
-
-			for _, entry := range entries {
-				fmt.Fprintf(&markdown, "- %s\n", entry)
-			}
-
-			markdown.WriteString("\n")
-		}
+func (notes releaseNotes) merge(entries releaseNotes) {
+	for section, items := range entries {
+		notes[section] = append(notes[section], items...)
 	}
-
-	fmt.Fprintf(&markdown, "**Full Changelog**: %s\n", compare)
-
-	return markdown.String()
 }
 
 func prHeading(heading string) string {
@@ -188,6 +168,8 @@ func classify(subject string) (section, text string) {
 	case "ci":
 		section = cicd
 	case "build":
+		section = build
+
 		if scope == "deps" || scope == "go" {
 			section = dependencies
 		}
@@ -219,4 +201,20 @@ func formatEntry(text string) string {
 	}
 
 	return text
+}
+
+func commitScope(subject string) string {
+	prefix, _, ok := strings.Cut(subject, ": ")
+	if !ok {
+		return ""
+	}
+
+	prefix = strings.TrimSuffix(prefix, "!")
+
+	_, scope, ok := strings.Cut(prefix, "(")
+	if !ok || !strings.HasSuffix(scope, ")") {
+		return ""
+	}
+
+	return strings.TrimSuffix(scope, ")")
 }
