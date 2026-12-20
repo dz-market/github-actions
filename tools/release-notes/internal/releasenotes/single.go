@@ -23,8 +23,8 @@ func collectSingleNotes(ctx context.Context, git gitRepo, repo string, revisions
 
 		notes[dependencies] = dependencyChanges(before, after)
 
-		if bump := goVersionChange(before, after); bump != "" {
-			notes[dependencies] = slices.Insert(notes[dependencies], 0, bump)
+		if update := goVersionChange(before, after); update != "" {
+			notes[dependencies] = slices.Insert(notes[dependencies], 0, update)
 		}
 	}
 
@@ -34,6 +34,10 @@ func collectSingleNotes(ctx context.Context, git gitRepo, repo string, revisions
 	}
 
 	for _, item := range items {
+		if revisions.base != "" {
+			delete(item.entries, dependencies)
+		}
+
 		notes.merge(item.entries)
 	}
 

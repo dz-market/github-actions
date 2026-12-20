@@ -3,6 +3,7 @@ package releasenotes
 import (
 	"context"
 	"fmt"
+	"go/version"
 	"path"
 	"slices"
 
@@ -28,26 +29,31 @@ func dependencyChanges(before, after *modfile.File) []string {
 		old[requirement.Mod.Path] = requirement.Mod.Version
 	}
 
-	var bumps []string
+	var updates []string
 
 	for _, requirement := range after.Require {
 		if requirement.Indirect {
 			continue
 		}
 
-		module, version := requirement.Mod.Path, requirement.Mod.Version
+		module, current := requirement.Mod.Path, requirement.Mod.Version
 
 		previous, ok := old[module]
-		if !ok || semver.Compare(version, previous) <= 0 {
+		if !ok {
 			continue
 		}
 
-		bumps = append(bumps, fmt.Sprintf("Bump %#q from %#q to %#q.", module, previous, version))
+		action := versionAction(semver.Compare(current, previous))
+		if action == "" {
+			continue
+		}
+
+		updates = append(updates, fmt.Sprintf("%s %#q from %#q to %#q.", action, module, previous, current))
 	}
 
-	slices.Sort(bumps)
+	slices.Sort(updates)
 
-	return bumps
+	return updates
 }
 
 func goVersionChange(before, after *modfile.File) string {
@@ -55,9 +61,23 @@ func goVersionChange(before, after *modfile.File) string {
 		return ""
 	}
 
-	if before.Go.Version == after.Go.Version {
+	previous, current := before.Go.Version, after.Go.Version
+
+	action := versionAction(version.Compare("go"+current, "go"+previous))
+	if action == "" {
 		return ""
 	}
 
-	return fmt.Sprintf("Bump Go from %#q to %#q.", before.Go.Version, after.Go.Version)
+	return fmt.Sprintf("%s Go from %#q to %#q.", action, previous, current)
+}
+
+func versionAction(cmp int) string {
+	switch cmp {
+	case 1:
+		return "Bump"
+	case -1:
+		return "Downgrade"
+	default:
+		return ""
+	}
 }

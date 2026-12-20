@@ -203,10 +203,10 @@ func (notes multiNotes) addDependencies(ctx context.Context, git gitRepo, revisi
 			return err
 		}
 
-		bumps := dependencyChanges(before, after)
+		updates := dependencyChanges(before, after)
 
-		if len(bumps) > 0 {
-			module.entries[dependencies] = bumps
+		if len(updates) > 0 {
+			module.entries[dependencies] = updates
 		}
 
 		goChanges[dir] = goVersionChange(before, after)
@@ -217,40 +217,40 @@ func (notes multiNotes) addDependencies(ctx context.Context, git gitRepo, revisi
 	return nil
 }
 
-func (notes multiNotes) addGoChanges(bumps map[string]string) {
-	if len(bumps) == 0 {
+func (notes multiNotes) addGoChanges(updates map[string]string) {
+	if len(updates) == 0 {
 		return
 	}
 
-	if bump := commonGoChange(bumps); bump != "" {
-		notes.general[dependencies] = append(notes.general[dependencies], bump)
+	if update := commonGoChange(updates); update != "" {
+		notes.general[dependencies] = append(notes.general[dependencies], update)
 
 		return
 	}
 
-	for dir, bump := range bumps {
-		if bump == "" {
+	for dir, update := range updates {
+		if update == "" {
 			continue
 		}
 
 		entries := notes.modules[dir].entries
-		entries[dependencies] = slices.Insert(entries[dependencies], 0, bump)
+		entries[dependencies] = slices.Insert(entries[dependencies], 0, update)
 	}
 }
 
-func commonGoChange(bumps map[string]string) string {
+func commonGoChange(updates map[string]string) string {
 	var common string
 
-	for _, bump := range bumps {
-		if bump == "" {
+	for _, update := range updates {
+		if update == "" {
 			return ""
 		}
 
-		if common != "" && common != bump {
+		if common != "" && common != update {
 			return ""
 		}
 
-		common = bump
+		common = update
 	}
 
 	return common
