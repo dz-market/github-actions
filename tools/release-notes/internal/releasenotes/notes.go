@@ -40,6 +40,7 @@ type releaseNotes map[string][]string
 type change struct {
 	sha     string
 	subject string
+	prLink  string
 	entries releaseNotes
 }
 
@@ -76,7 +77,8 @@ func collectChanges(ctx context.Context, repo string, commits []commit) ([]chang
 
 			item.sha = pr.MergeSHA
 			item.subject = pr.Title
-			item.entries.addPR(pr)
+			item.prLink = fmt.Sprintf("[#%d](%s)", pr.Number, pr.URL)
+			item.entries.addPR(pr, item.prLink)
 		}
 
 		if len(item.entries) > 0 {
@@ -96,13 +98,13 @@ func (notes releaseNotes) addDirectCommit(commit commit) {
 	notes[section] = append(notes[section], formatEntry(text))
 }
 
-func (notes releaseNotes) addPR(pr pullRequest) {
+func (notes releaseNotes) addPR(pr pullRequest, link string) {
 	if pr.User.Login == "dependabot[bot]" {
 		return
 	}
 
 	fallback, title := classify(pr.Title)
-	suffix := fmt.Sprintf(" ([#%d](%s))", pr.Number, pr.URL)
+	suffix := fmt.Sprintf(" (%s)", link)
 	section, added := fallback, false
 
 	for line := range strings.SplitSeq(pr.Body, "\n") {

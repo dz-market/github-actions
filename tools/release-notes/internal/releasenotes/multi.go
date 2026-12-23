@@ -10,8 +10,10 @@ import (
 )
 
 type moduleNotes struct {
-	version string
-	entries releaseNotes
+	version        string
+	initialRelease bool
+	pullRequests   []string
+	entries        releaseNotes
 }
 
 type multiNotes struct {
@@ -71,9 +73,13 @@ func newMultiNotes(previous, current manifest, dirs []string) (multiNotes, error
 	}
 
 	for _, dir := range dirs {
+		_, previousExists := previous.Modules[dir]
+		_, currentExists := current.Modules[dir]
+
 		notes.modules[dir] = &moduleNotes{
-			version: current.newVersion(previous, dir),
-			entries: make(releaseNotes),
+			version:        current.newVersion(previous, dir),
+			initialRelease: currentExists && !previousExists,
+			entries:        make(releaseNotes),
 		}
 	}
 
@@ -134,6 +140,10 @@ func (notes multiNotes) addChange(ctx context.Context, git gitRepo, item change)
 
 	if module, ok := notes.modules[dir]; ok {
 		module.entries.merge(item.entries)
+
+		if module.initialRelease && item.prLink != "" {
+			module.pullRequests = append(module.pullRequests, item.prLink)
+		}
 
 		return nil
 	}
@@ -285,6 +295,16 @@ func (notes multiNotes) markdown(serverURL, repo, compare string) string {
 		heading := moduleHeading(serverURL, repo, dir, module.version)
 
 		fmt.Fprintf(&markdown, "- %s\n", heading)
+
+		if module.initialRelease {
+			markdown.WriteString("  - **Release**: Initial release.")
+
+			if len(module.pullRequests) > 0 {
+				fmt.Fprintf(&markdown, " (%s)", strings.Join(module.pullRequests, ", "))
+			}
+
+			markdown.WriteString("\n")
+		}
 
 		writeEntries(&markdown, module.entries, "  ")
 
