@@ -9,10 +9,10 @@ import (
 )
 
 const (
+	breaking     = "Breaking Changes"
 	features     = "Features"
 	changes      = "Changes"
 	fixes        = "Fixes"
-	breaking     = "Breaking Changes"
 	performance  = "Performance"
 	refactoring  = "Refactoring"
 	tests        = "Tests"
@@ -23,10 +23,10 @@ const (
 
 //nolint:gochecknoglobals // Read-only list of release note sections.
 var sections = [...]string{
+	breaking,
 	features,
 	changes,
 	fixes,
-	breaking,
 	performance,
 	refactoring,
 	tests,

@@ -309,7 +309,7 @@ func moduleHeading(serverURL, repo, dir, version string) string {
 		return fmt.Sprintf("%#q", dir)
 	}
 
-	return fmt.Sprintf("%#q [%s](%s/%s/tree/%s)", dir, version, serverURL, repo, moduleTag(dir, version))
+	return fmt.Sprintf("%#q: [%s](%s/%s/tree/%s)", dir, version, serverURL, repo, moduleTag(dir, version))
 }
 
 func category(section string) string {
