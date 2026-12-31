@@ -11,7 +11,7 @@ on:
             golangci-lint-version:
                 description: Version of golangci-lint
                 type: string
-                default: v2.14
+                default: v2.16
 
             coverage-upload:
                 description: Upload coverage to Codecov
@@ -34,7 +34,7 @@ jobs:
                     go-version: stable
                     cache-dependency-path: "**/go.sum"
 
-            -   uses: golangci/golangci-lint-action@v9
+            -   uses: golangci/golangci-lint-action@v10
                 with:
                     version: ${{ inputs.golangci-lint-version }}
                     install-only: true
